@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>EAUR Smart Payment System</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<style>
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  margin: 0;
+  padding: 0;
+  background: linear-gradient(to right, #00c6ff, #0072ff);
+  min-height: 100vh;
+  color: #fff;
+}
+
+h2 {
+  text-align: center;
+  margin: 20px 0;
+  font-size: 28px;
+  text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+}
+
+select {
+  width: 90%;
+  max-width: 400px;
+  padding: 12px;
+  margin: 10px auto;
+  display: block;
+  border-radius: 8px;
+  border: none;
+  font-size: 16px;
+  background: rgba(255,255,255,0.9);
+  color: #333;
+}
+
+#students {
+  max-width: 950px;
+  margin: 20px auto;
+}
+
+.card {
+  padding: 18px 22px;
+  margin: 12px 0;
+  border-radius: 15px;
+  box-shadow: 0 6px 15px rgba(0,0,0,0.2);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  transition: transform 0.2s, opacity 0.5s;
+  opacity: 0;
+  transform: translateY(20px);
+}
+
+.card.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.card div.info {
+  flex: 1;
+}
+
+.card div.info b { font-size: 18px; }
+
+.card div.actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.green { color: #00e676; font-weight: bold; }
+.yellow { color: #ffeb3b; font-weight: bold; }
+.red { color: #f44336; font-weight: bold; }
+
+button {
+  padding: 8px 14px;
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: bold;
+  transition: 0.2s;
+}
+
+.pay { background: #0288d1; color: white; }
+.pay:hover { background: #0277bd; }
+
+.finance { background: #6a1b9a; color: white; }
+.finance:hover { background: #4a148c; }
+
+.qr { margin-top: 10px; text-align: center; }
+
+@media (max-width: 600px) {
+  .card { flex-direction: column; align-items: flex-start; }
+  .card div.actions {
+    width: 100%;
+    flex-direction: row;
+    justify-content: flex-start;
+    gap: 10px;
+    margin-top: 10px;
+  }
+}
+</style>
+</head>
+<body>
+
+<h2>EAUR Payment & Eligibility System</h2>
+
+<select id="faculty">
+  <option value="">Select Faculty</option>
+  <option value="Business">💼 Business</option>
+  <option value="Education">🎓 Education</option>
+  <option value="Mass">📢 Mass Communication</option>
+  <option value="Film">🎬 Film Making</option>
+  <option value="Art">🎨 Industrial Art</option>
+  <option value="Tourism">🌴 Tourism</option>
+</select>
+
+<select id="program" style="display:none;"></select>
+
+<div id="students"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+// Mock student data
+function gen(prefix){
+  let obj = {};
+  for(let i=1;i<=50;i++){
+    let id = prefix+i;
+    let cat1 = Math.random() > 0.5 ? 0 : Math.floor(Math.random()*5000)+1000;
+    let midterm = Math.random() > 0.5 ? 0 : Math.floor(Math.random()*5000)+1000;
+    let final = Math.random() > 0.5 ? 0 : Math.floor(Math.random()*5000)+1000;
+    let totalBalance = cat1 + midterm + final;
+    obj[id] = { cat1, midterm, final, totalBalance };
+  }
+  return obj;
+}
+
+// Faculty colors
+const facultyColors = {
+  Business: "#1e88e5",
+  Education: "#43a047",
+  Mass: "#fbc02d",
+  Film: "#ff9800",
+  Art: "#8e24aa",
+  Tourism: "#009688"
+}
+
+const data = {
+  Business: gen("BUS"),
+  Mass: gen("MAS"),
+  Film: gen("FIL"),
+  Art: gen("ART"),
+  Tourism: gen("TOU"),
+  Education: {
+    "MCS": gen("MCS"),
+    "MAP": gen("MAP"),
+    "HIS": gen("HIS")
+  }
+}
+
+const faculty = document.getElementById("faculty");
+const program = document.getElementById("program");
+const studentsDiv = document.getElementById("students");
+
+// Automatically show Business on page load
+window.addEventListener("load", ()=>{
+  faculty.value="Business";
+  show(data.Business,"Business");
+});
+
+// Faculty selection
+faculty.addEventListener("change", () => {
+  let f = faculty.value;
+  if (f === "Education") {
+    program.style.display = "block";
+    program.innerHTML = `
+      <option value="">Select Program</option>
+      <option value="MCS">Mathematics & Computer Science</option>
+      <option value="MAP">Mathematics & Physics</option>
+      <option value="HIS">History & Geography</option>`;
+    studentsDiv.innerHTML = "";
+  } else if(f){
+    program.style.display = "none";
+    show(data[f], f);
+  } else {
+    studentsDiv.innerHTML = "";
+  }
+});
+
+// Program selection
+program.addEventListener("change", () => {
+  let p = program.value;
+  if(p) show(data.Education[p], "Education");
+});
+
+// Show student cards with proper status colors
+function show(students, facultyName) {
+  studentsDiv.innerHTML = "";
+  let color = facultyColors[facultyName] || "#607d8b";
+  for(let id in students){
+    let { cat1, midterm, final, totalBalance } = students[id];
+    let status="", statusColor="";
+    if(totalBalance ===0){status="Eligible"; statusColor="green";}
+    else if(totalBalance<=5000){status="Partial Balance"; statusColor="yellow";}
+    else{status="Not Eligible"; statusColor="red";}
+
+    let card = document.createElement("div");
+    card.className="card";
+    card.style.background=color;
+    card.innerHTML=`
+      <div class="info">
+        <b>${id}</b><br>
+        Status: <span class="${statusColor}">${status}</span><br>
+        Balance Remaining: ${totalBalance.toLocaleString()} RWF<br>
+        CAT1: ${cat1.toLocaleString()} | MIDTERM: ${midterm.toLocaleString()} | FINAL: ${final.toLocaleString()}
+      </div>
+      <div class="actions"></div>
+    `;
+
+    studentsDiv.appendChild(card);
+
+    // Fade-in effect
+    setTimeout(()=>{card.classList.add("show");}, 50);
+    
+    let actions = card.querySelector(".actions");
+    if(totalBalance>0){
+      let payBtn=document.createElement("button"); payBtn.className="pay"; payBtn.innerText="Pay via Urubuto Pay";
+      payBtn.onclick=()=>{
+        window.open(`https://urubutopay.rw/pay-now?studentId=${id}`,"_blank");
+        setTimeout(()=>{
+          students[id].cat1=0; students[id].midterm=0; students[id].final=0; students[id].totalBalance=0;
+          alert("✅ Payment Confirmed!");
+          show(students, facultyName);
+        },3000);
+      }
+
+      let finBtn=document.createElement("button"); finBtn.className="finance"; finBtn.innerText="Go to Finance";
+      finBtn.onclick=()=>{alert("Go to EAUR Finance Office");}
+
+      let qrDiv=document.createElement("div"); qrDiv.className="qr";
+      new QRCode(qrDiv,{text:`https://urubutopay.rw/pay-now?studentId=${id}`,width:100,height:100});
+
+      actions.appendChild(payBtn); actions.appendChild(finBtn); actions.appendChild(qrDiv);
+    }
+  }
+}
+</script>
+</body>
+</html>
